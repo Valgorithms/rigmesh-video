@@ -57,18 +57,19 @@ final class FrameQualityAnalyzer implements VideoAnalyzerInterface
         $maxFlash = isset($options['max_flashes_per_second']) ? (float) $options['max_flashes_per_second'] : 3.0;
         $threshold = isset($options['luma_delta_threshold']) ? (float) $options['luma_delta_threshold'] : 20.0;
 
-        $md5Res = ($this->executor)(FfmpegPipelineBuilder::buildFrameMd5Command($this->ffmpegBin, $inputPath));
-        $lumaRes = ($this->executor)(FfmpegPipelineBuilder::buildLumaProbeCommand($this->ffmpegBin, $inputPath));
+        $probeRes = ($this->executor)(FfmpegPipelineBuilder::buildCombinedQualityProbeCommand($this->ffmpegBin, $inputPath));
+        $probeStdout = (string) ($probeRes['stdout'] ?? '');
+        $probeStderr = (string) ($probeRes['stderr'] ?? '');
 
         $frameStats = self::evaluateFrames(
-            self::parseFramemd5((string) ($md5Res['stdout'] ?? '')),
+            self::parseFramemd5($probeStdout),
             $captureFps,
             $slowMo,
             $minUniqueFps,
             $maxHold,
         );
         $flashStats = self::evaluateFlashRate(
-            self::parseSignalstatsYavg((string) ($lumaRes['stdout'] ?? '')),
+            self::parseSignalstatsYavg($probeStderr . "\n" . $probeStdout),
             $captureFps / $slowMo,
             $maxFlash,
             $threshold,
@@ -136,7 +137,7 @@ final class FrameQualityAnalyzer implements VideoAnalyzerInterface
     public static function parseSignalstatsYavg(string $output): array
     {
         $values = [];
-        if (preg_match_all('/^lavfi\.signalstats\.YAVG=([0-9]+(?:\.[0-9]+)?)\r?$/m', $output, $matches) > 0) {
+        if (preg_match_all('/(?:^|\s)lavfi\.signalstats\.YAVG=([0-9]+(?:\.[0-9]+)?)\r?$/m', $output, $matches) > 0) {
             foreach ($matches[1] as $raw) {
                 $values[] = (float) $raw;
             }

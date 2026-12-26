@@ -81,6 +81,11 @@ final class FfmpegPipelineBuilderTest extends TestCase
 
         $ssim = FfmpegPipelineBuilder::buildReferenceQualityCommand('ffmpeg', 'dist.mp4', 'ref.mp4', 'ssim');
         self::assertContains('ssim', $ssim);
+
+        $combined = FfmpegPipelineBuilder::buildCombinedQualityProbeCommand('ffmpeg', 'in.mp4');
+        self::assertContains('info', $combined);
+        self::assertContains('signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG', $combined);
+        self::assertContains('framemd5', $combined);
     }
 
     public function testRejectsInvalidQualityMetric(): void
