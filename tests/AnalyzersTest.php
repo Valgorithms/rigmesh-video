@@ -46,14 +46,13 @@ final class AnalyzersTest extends TestCase
     public function testFrameQualityAnalyzerEvaluatesContinuityFlashAndReferenceMetrics(): void
     {
         $md5 = implode("\n", array_map(static fn (int $i): string => "0, {$i}, {$i}, 1, 10, h{$i}", range(0, 24)));
-        $luma = implode("\n", array_fill(0, 25, 'lavfi.signalstats.YAVG=100.0'));
+        $luma = implode("\n", array_fill(0, 25, '[Parsed_metadata_1 @ 0x1] lavfi.signalstats.YAVG=100.0'));
+        $calls = 0;
 
-        $analyzer = new FrameQualityAnalyzer('ffmpeg', static function (array $argv) use ($md5, $luma): array {
-            if (in_array('framemd5', $argv, true)) {
-                return ['exit_code' => 0, 'stdout' => $md5, 'stderr' => ''];
-            }
-            if (in_array('signalstats,metadata=mode=print:file=-', $argv, true)) {
-                return ['exit_code' => 0, 'stdout' => $luma, 'stderr' => ''];
+        $analyzer = new FrameQualityAnalyzer('ffmpeg', static function (array $argv) use ($md5, $luma, &$calls): array {
+            $calls++;
+            if (in_array('framemd5', $argv, true) && in_array('signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG', $argv, true)) {
+                return ['exit_code' => 0, 'stdout' => $md5, 'stderr' => $luma];
             }
             if (in_array('ssim', $argv, true)) {
                 return ['exit_code' => 0, 'stdout' => '', 'stderr' => '[Parsed_ssim_0] SSIM Y:0.99 All:0.985412 (18.36)'];
@@ -67,9 +66,11 @@ final class AnalyzersTest extends TestCase
 
         $res = $analyzer->analyze('dist.mp4', ['capture_fps' => 25.0, 'reference_path' => 'ref.mp4'], VideoPolicy::default());
         self::assertTrue($res->passed);
+        self::assertSame(3, $calls);
         self::assertSame(25.0, $res->metrics['effective_unique_fps']);
         self::assertEqualsWithDelta(0.985412, $res->metrics['ssim_all'], 0.0001);
         self::assertEqualsWithDelta(42.15, $res->metrics['psnr_average_db'], 0.001);
+        self::assertSame([42.5, 190.25], FrameQualityAnalyzer::parseSignalstatsYavg("lavfi.signalstats.YAVG=42.5\r\n[Parsed_metadata_1 @ 0x1] lavfi.signalstats.YAVG=190.25\r\n"));
     }
 
     public function testOpticalVibrationAnalyzerDeniedByDefaultAndRunsRealPythonWhenOptedIn(): void

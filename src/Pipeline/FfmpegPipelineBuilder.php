@@ -414,6 +414,27 @@ final class FfmpegPipelineBuilder
     }
 
     /**
+     * Single-pass quality probe emitting per-frame MD5 digests on stdout (`framemd5`)
+     * and per-frame mean luma (`lavfi.signalstats.YAVG`) on stderr without temporary files.
+     *
+     * @return list<string>
+     */
+    public static function buildCombinedQualityProbeCommand(string $ffmpegBin, string $inputPath): array
+    {
+        self::assertArg($ffmpegBin, 'ffmpegBin');
+        self::assertArg($inputPath, 'inputPath');
+
+        return [
+            $ffmpegBin, '-hide_banner', '-loglevel', 'info',
+            '-i', $inputPath,
+            '-map', '0:v:0',
+            '-vf', 'signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG',
+            '-f', 'framemd5',
+            '-',
+        ];
+    }
+
+    /**
      * @return list<string>
      */
     public static function buildReferenceQualityCommand(
