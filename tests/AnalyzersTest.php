@@ -103,6 +103,9 @@ final class AnalyzersTest extends TestCase
         }
 
         // Allowed when explicitly opted in; executes the real zero-dep Python analyzer.
+        if (!OpticalVibrationAnalyzer::isPython3Available()) {
+            self::markTestSkipped('Python 3 runtime unavailable on this host (untested).');
+        }
         $res = $registry->run(
             'optical_vibration',
             'sample.pgm',

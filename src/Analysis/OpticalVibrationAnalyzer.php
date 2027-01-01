@@ -184,4 +184,25 @@ final class OpticalVibrationAnalyzer implements VideoAnalyzerInterface
 
         return ['py'];
     }
+
+    /**
+     * Verify that a functional Python 3 interpreter is actually runnable (guards against
+     * Windows Store python3.exe stubs and py.exe launchers with no installed runtime).
+     *
+     * @param list<string>|null $pythonCommand
+     */
+    public static function isPython3Available(?array $pythonCommand = null): bool
+    {
+        $cmd = $pythonCommand ?? self::defaultPythonCommand();
+        if ($cmd === []) {
+            return false;
+        }
+        try {
+            $res = ProcessCapture::run([...$cmd, '-c', 'import sys; raise SystemExit(0 if sys.version_info[0] >= 3 else 1)']);
+
+            return $res['exit_code'] === 0;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
 }
